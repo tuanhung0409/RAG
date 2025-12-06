@@ -2,18 +2,20 @@
 File Cog Module
 Commands liên quan đến quản lý file
 """
+import asyncio
 import discord
 from discord.ext import commands
 
-from ..services import FileService
+from ..services import FileService, VectorDBService
 
 
 class FileCog(commands.Cog, name="Quản lý File"):
     """Cog chứa các commands quản lý file"""
     
-    def __init__(self, bot: commands.Bot, file_service: FileService):
+    def __init__(self, bot: commands.Bot, file_service: FileService, vector_db_service: VectorDBService):
         self.bot = bot
         self.file_service = file_service
+        self.vector_db_service = vector_db_service
     
     @commands.command(name='files', help='Xem danh sách tất cả file trong thư mục data')
     async def list_files(self, ctx: commands.Context):
@@ -125,7 +127,7 @@ class FileCog(commands.Cog, name="Quản lý File"):
                 )
                 embed.add_field(
                     name="💡 Lưu ý",
-                    value="Sử dụng `!rebuild` để cập nhật vector database sau khi thêm file mới.",
+                    value="Sử dụng `!index <tên file>` để thêm file vào vector database.",
                     inline=False
                 )
                 await ctx.send(embed=embed)
@@ -139,29 +141,109 @@ class FileCog(commands.Cog, name="Quản lý File"):
     
     @commands.command(name='delete', help='Xóa file khỏi thư mục data. Ví dụ: !delete example.txt')
     async def delete_file(self, ctx: commands.Context, *, filename: str):
-        """Xóa file khỏi thư mục data"""
-        try:
-            success, message = self.file_service.delete_file(filename)
-            
-            if success:
-                embed = discord.Embed(
-                    title="🗑️ Đã xóa file!",
-                    description=f"File `{filename}` đã được xóa thành công.",
-                    color=discord.Color.orange()
+        """Xóa file khỏi thư mục data và vector database"""
+        async with ctx.typing():
+            try:
+                # Xóa khỏi vector database trước
+                loop = asyncio.get_event_loop()
+                deleted_chunks = await loop.run_in_executor(
+                    None,
+                    self.vector_db_service.delete_by_filename,
+                    filename
                 )
-                embed.add_field(
-                    name="💡 Lưu ý",
-                    value="Sử dụng `!rebuild` để cập nhật vector database.",
-                    inline=False
-                )
-                await ctx.send(embed=embed)
-            else:
-                await ctx.send(f"❌ {message}")
                 
-        except Exception as e:
-            await ctx.send(f"❌ Lỗi: {str(e)}")
+                # Xóa file vật lý
+                success, message = self.file_service.delete_file(filename)
+                
+                if success:
+                    embed = discord.Embed(
+                        title="🗑️ Đã xóa file!",
+                        description=f"File `{filename}` đã được xóa thành công.",
+                        color=discord.Color.orange()
+                    )
+                    if deleted_chunks > 0:
+                        embed.add_field(
+                            name="📚 Vector DB",
+                            value=f"Đã xóa {deleted_chunks} chunks khỏi database.",
+                            inline=False
+                        )
+                    else:
+                        embed.add_field(
+                            name="📚 Vector DB",
+                            value="File chưa được index trong database.",
+                            inline=False
+                        )
+                    await ctx.send(embed=embed)
+                else:
+                    await ctx.send(f"❌ {message}")
+                    
+            except Exception as e:
+                await ctx.send(f"❌ Lỗi: {str(e)}")
+    
+    @commands.command(name='index', help='Index file vào vector database. Ví dụ: !index document.pdf')
+    async def index_file(self, ctx: commands.Context, *, filename: str):
+        """Thêm một file vào vector database"""
+        async with ctx.typing():
+            try:
+                file_info = self.file_service.get_file_info(filename)
+                
+                if not file_info:
+                    await ctx.send(f"❌ File `{filename}` không tồn tại!")
+                    return
+                
+                file_path = self.file_service.get_full_path(filename)
+                
+                # Index file
+                loop = asyncio.get_event_loop()
+                chunks_added = await loop.run_in_executor(
+                    None,
+                    self.vector_db_service.add_file,
+                    str(file_path)
+                )
+                
+                embed = discord.Embed(
+                    title="📚 Đã index file!",
+                    description=f"File `{filename}` đã được thêm vào vector database.",
+                    color=discord.Color.green()
+                )
+                embed.add_field(name="Chunks", value=f"{chunks_added} chunks", inline=True)
+                await ctx.send(embed=embed)
+                
+            except Exception as e:
+                await ctx.send(f"❌ Lỗi: {str(e)}")
+    
+    @commands.command(name='indexed', help='Xem danh sách file đã được index')
+    async def list_indexed(self, ctx: commands.Context):
+        """Liệt kê các file đã được index trong vector database"""
+        async with ctx.typing():
+            try:
+                loop = asyncio.get_event_loop()
+                indexed_files = await loop.run_in_executor(
+                    None,
+                    self.vector_db_service.get_indexed_files
+                )
+                
+                if not indexed_files:
+                    await ctx.send("📚 Chưa có file nào được index!")
+                    return
+                
+                embed = discord.Embed(
+                    title="📚 Files đã Index",
+                    description=f"Tổng cộng: **{len(indexed_files)}** file",
+                    color=discord.Color.blue()
+                )
+                
+                file_list = "\n".join([f"📄 `{f}`" for f in indexed_files[:25]])
+                if len(indexed_files) > 25:
+                    file_list += f"\n... và {len(indexed_files) - 25} file khác"
+                
+                embed.add_field(name="Files", value=file_list or "Không có file", inline=False)
+                await ctx.send(embed=embed)
+                
+            except Exception as e:
+                await ctx.send(f"❌ Lỗi: {str(e)}")
 
 
-async def setup(bot: commands.Bot, file_service: FileService):
+async def setup(bot: commands.Bot, file_service: FileService, vector_db_service: VectorDBService):
     """Setup function để add cog vào bot"""
-    await bot.add_cog(FileCog(bot, file_service))
+    await bot.add_cog(FileCog(bot, file_service, vector_db_service))

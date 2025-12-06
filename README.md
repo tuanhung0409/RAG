@@ -6,8 +6,9 @@ Bot hỏi đáp thông minh sử dụng **RAG (Retrieval-Augmented Generation)**
 
 - 🔍 **RAG Pipeline**: Tìm kiếm ngữ nghĩa kết hợp với LLM để trả lời chính xác
 - 🧠 **Đa LLM Provider**: Hỗ trợ cả **Ollama** (local) và **Google Gemini** (API)
-- 📚 **Vector Database**: Sử dụng FAISS cho tìm kiếm vector hiệu quả
+- 📚 **Vector Database**: Sử dụng **Qdrant** cho tìm kiếm vector hiệu quả
 - 📁 **Quản lý tài liệu**: Upload, xem, xóa file trực tiếp qua Discord
+- 🔄 **Xóa file thông minh**: Xóa file sẽ tự động xóa khỏi vector DB (không cần rebuild)
 - 🔄 **Hot-swap LLM**: Chuyển đổi giữa các LLM mà không cần restart bot
 - 🇻🇳 **Hỗ trợ tiếng Việt**: Prompt và giao diện tiếng Việt
 
@@ -71,6 +72,10 @@ DISCORD_TOKEN=your_discord_bot_token_here
 
 # Google Gemini API Key (tùy chọn - nếu dùng Gemini)
 GEMINI_API_KEY=your_gemini_api_key_here
+
+# Qdrant Cloud (tùy chọn - để trống nếu dùng local mode)
+QDRANT_URL=
+QDRANT_API_KEY=
 ```
 
 **Lưu ý**: File `.env` chứa thông tin nhạy cảm và đã được thêm vào `.gitignore`.
@@ -122,7 +127,9 @@ python run.py
 | `!files` | Xem danh sách file | `!files` |
 | `!view <tên file>` | Xem nội dung file | `!view example.txt` |
 | `!upload` | Upload file (đính kèm file) | `!upload` + đính kèm |
-| `!delete <tên file>` | Xóa file | `!delete old.pdf` |
+| `!index <tên file>` | Index file vào vector DB | `!index document.pdf` |
+| `!indexed` | Xem files đã index | `!indexed` |
+| `!delete <tên file>` | Xóa file (tự động xóa khỏi DB) | `!delete old.pdf` |
 
 ### 🔧 Quản lý LLM
 
@@ -156,12 +163,12 @@ RAG/
 │   │   └── admin_cog.py    # Admin commands
 │   └── services/           # Business logic
 │       ├── llm_service.py      # LLM management (Ollama/Gemini)
-│       ├── vector_db_service.py # FAISS vector database
+│       ├── vector_db_service.py # Qdrant vector database
 │       ├── rag_service.py      # RAG pipeline
 │       └── file_service.py     # File operations
 ├── data/                   # Document storage
-├── vectorstore/            # FAISS index files
-│   └── faiss_vector_db/
+├── vectorstore/            # Qdrant database files
+│   └── qdrant_db/
 ├── models/                 # Local model files
 ├── requirements.txt
 ├── run.py                  # Entry point
@@ -187,13 +194,15 @@ RAG/
 | `EMBEDDING_MODEL` | `nomic-embed-text:latest` | Model embedding |
 | `CHUNK_SIZE` | `512` | Kích thước chunk |
 | `CHUNK_OVERLAP` | `50` | Overlap giữa chunks |
+| `QDRANT_URL` | `` | URL Qdrant Cloud (trống = local) |
+| `QDRANT_API_KEY` | `` | API key cho Qdrant Cloud |
 
 ## 📊 Workflow RAG
 
 ```
 ┌─────────────┐     ┌──────────────┐     ┌─────────────┐
 │  User Query │────▶│   Retriever  │────▶│  Top-K Docs │
-└─────────────┘     │   (FAISS)    │     └──────┬──────┘
+└─────────────┘     │   (Qdrant)   │     └──────┬──────┘
                     └──────────────┘            │
                                                 ▼
 ┌─────────────┐     ┌──────────────┐     ┌─────────────┐
@@ -205,8 +214,12 @@ RAG/
 ## 🔧 Thêm tài liệu mới
 
 1. **Upload qua Discord**: Sử dụng lệnh `!upload` và đính kèm file
-2. **Copy trực tiếp**: Đặt file vào thư mục `data/`
-3. **Rebuild database**: Chạy lệnh `!rebuild` để cập nhật vector database
+2. **Index file**: Sử dụng lệnh `!index <tên file>` để thêm vào vector DB
+3. **Xóa file**: Sử dụng `!delete <tên file>` - tự động xóa khỏi vector DB
+
+**Hoặc rebuild toàn bộ:**
+- Copy file vào thư mục `data/`
+- Chạy lệnh `!rebuild` để index lại tất cả
 
 Các định dạng hỗ trợ:
 - 📄 PDF (`.pdf`)

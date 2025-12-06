@@ -79,12 +79,14 @@ class RAGBot(commands.Bot):
         print(f"  ✅ LLM: {self.llm_service.current_model}")
         
         # Vector DB Service
-        print("  📦 Loading Vector DB Service...")
+        print("  📦 Loading Vector DB Service (Qdrant)...")
         self.vector_db_service = VectorDBService(
             vector_db_path=str(self.config.VECTOR_DB_PATH),
             embedding_model=self.config.EMBEDDING_MODEL,
             chunk_size=self.config.CHUNK_SIZE,
-            chunk_overlap=self.config.CHUNK_OVERLAP
+            chunk_overlap=self.config.CHUNK_OVERLAP,
+            qdrant_url=self.config.QDRANT_URL if self.config.QDRANT_URL else None,
+            qdrant_api_key=self.config.QDRANT_API_KEY if self.config.QDRANT_API_KEY else None
         )
         
         # Load vector database
@@ -117,8 +119,8 @@ class RAGBot(commands.Bot):
         await self.add_cog(QACog(self, self.rag_service))
         print("    ✅ QACog loaded")
         
-        # File Cog
-        await self.add_cog(FileCog(self, self.file_service))
+        # File Cog - truyền thêm vector_db_service
+        await self.add_cog(FileCog(self, self.file_service, self.vector_db_service))
         print("    ✅ FileCog loaded")
         
         # Admin Cog - truyền thêm llm_service

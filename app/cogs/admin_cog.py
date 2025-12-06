@@ -40,7 +40,7 @@ class AdminCog(commands.Cog, name="Quản trị"):
         )
         embed.add_field(name="LLM Model", value=self.llm_service.current_model, inline=True)
         embed.add_field(name="Embedding", value=self.config.EMBEDDING_MODEL, inline=True)
-        embed.add_field(name="Vector DB", value="FAISS", inline=True)
+        embed.add_field(name="Vector DB", value="Qdrant", inline=True)
         embed.add_field(
             name="🔍 Hỏi đáp",
             value="• `!hoi <câu hỏi>` - Đặt câu hỏi\n• `!chat <câu hỏi>` - Chat với bot\n• `!context <câu hỏi>` - Xem context",
@@ -48,7 +48,7 @@ class AdminCog(commands.Cog, name="Quản trị"):
         )
         embed.add_field(
             name="📁 Quản lý File",
-            value="• `!files` - Xem danh sách file\n• `!view <tên file>` - Xem nội dung file\n• `!upload` - Upload file (đính kèm file)\n• `!delete <tên file>` - Xóa file",
+            value="• `!files` - Xem danh sách file\n• `!view <tên file>` - Xem nội dung file\n• `!upload` - Upload file\n• `!index <tên file>` - Index file vào DB\n• `!indexed` - Xem files đã index\n• `!delete <tên file>` - Xóa file",
             inline=False
         )
         embed.add_field(

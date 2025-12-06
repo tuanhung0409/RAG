@@ -25,8 +25,12 @@ class Config:
     
     # Data paths
     DATA_PATH = BASE_DIR / "data"
-    VECTOR_DB_PATH = BASE_DIR / "vectorstore" / "faiss_vector_db"
+    VECTOR_DB_PATH = BASE_DIR / "vectorstore" / "qdrant_db"
     MODELS_PATH = BASE_DIR / "models"
+    
+    # Qdrant Config (optional - for cloud/remote mode)
+    QDRANT_URL = os.getenv("QDRANT_URL", "")  # Empty = local mode
+    QDRANT_API_KEY = os.getenv("QDRANT_API_KEY", "")
     
     # Discord Bot Config
     DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "YOUR_DISCORD_BOT_TOKEN")
